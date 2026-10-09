@@ -10,7 +10,10 @@ struct Schedule: Codable, Equatable {
         start >= 0 && end < 1440 && start < lunchStart && lunchStart <= lunchEnd && lunchEnd < end
     }
 
-    func snapshot(at date: Date, calendar: Calendar = .current) -> Snapshot {
+    func snapshot(at date: Date, calendar: Calendar = .current, isWorkingDay: Bool = true) -> Snapshot {
+        guard isWorkingDay else {
+            return Snapshot(morning: 0, afternoon: 0, phase: "非工作日", next: 0, morningProgress: 0, afternoonProgress: 0)
+        }
         let midnight = calendar.startOfDay(for: date)
         func boundary(_ minute: Int) -> Date {
             calendar.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: midnight)!

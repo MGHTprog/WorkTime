@@ -6,6 +6,7 @@ final class PersistentTouchBar: NSObject {
     private let bar = NSTouchBar()
     private var lastHost = Date.distantPast
     private var presented = false
+    private var suspended = false
     private let center = DistributedNotificationCenter.default()
 
     override init() {
@@ -19,11 +20,13 @@ final class PersistentTouchBar: NSObject {
     }
 
     @objc private func hostAlive() {
+        guard !suspended else { return }
         lastHost = Date()
         dismiss()
     }
 
     func update(_ state: Snapshot) {
+        suspended = false
         let morning = Snapshot.duration(state.morning), afternoon = Snapshot.duration(state.afternoon)
         view.update(morning: morning, afternoon: afternoon, morningProgress: state.morningProgress, afternoonProgress: state.afternoonProgress)
         center.postNotificationName(.init("local.worktime.state"), object: nil, userInfo: [
@@ -50,8 +53,15 @@ final class PersistentTouchBar: NSObject {
     }
 
     func stop() {
-        dismiss()
-        center.postNotificationName(.init("local.worktime.stopped"), object: nil, userInfo: nil, deliverImmediately: true)
+        hide()
         center.removeObserver(self)
+    }
+
+    func hide() {
+        dismiss()
+        if suspended { return }
+        suspended = true
+        lastHost = .distantPast
+        center.postNotificationName(.init("local.worktime.stopped"), object: nil, userInfo: nil, deliverImmediately: true)
     }
 }
