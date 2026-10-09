@@ -18,9 +18,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private var workdays = WorkdaySettings()
     private let holidays = HolidayCalendar()
     private var weekdayButtons: [NSButton] = []
-    private let calendarToggle = NSButton(checkboxWithTitle: "读取 macOS 日历假期", target: nil, action: nil)
+    private let calendarToggle = NSButton(checkboxWithTitle: "读取 macOS 日历假期／调休", target: nil, action: nil)
     private let calendarPicker = NSPopUpButton()
     private let calendarMessage = NSTextField(wrappingLabelWithString: "")
+    private let calendarDayLabel = NSTextField(labelWithString: "")
     private let todayPicker = NSPopUpButton()
     private var visibleOverrideDay = ""
 
@@ -148,6 +149,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         calendarMessage.textColor = .secondaryLabelColor
         stack.addArrangedSubview(calendarMessage)
         calendarMessage.widthAnchor.constraint(equalTo: stack.widthAnchor).isActive = true
+        calendarDayLabel.font = .systemFont(ofSize: 12)
+        stack.addArrangedSubview(calendarDayLabel)
         todayPicker.addItems(withTitles: ["今天：按工作日和假期规则", "今天：补班（强制工作）", "今天：休息（强制隐藏）"])
         todayPicker.target = self
         todayPicker.action = #selector(overrideToday)
@@ -199,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else if !calendars.contains(where: { $0.calendarIdentifier == workdays.holidayCalendarID }) {
             calendarMessage.stringValue = "请选择专用假期日历；日历缺失时按星期规则。日历 App 的地区节日不一定是法定休息日，也不保证可被 EventKit 读取。"
         } else {
-            calendarMessage.stringValue = "所选日历中的全天事件（含跨日事件）视为假期；普通会议不影响计时。补班可用下方“今天：补班”覆盖。"
+            calendarMessage.stringValue = "全天事件标题含“补班／调休上班／工作日”视为工作日，其余全天事件视为休息日。补班优先于跨日假期；普通会议不影响计时。当天手动设置优先。"
         }
     }
 
@@ -245,8 +248,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
             todayPicker.selectItem(at: value == nil ? 0 : value == true ? 1 : 2)
             reloadCalendars()
         }
-        let holiday = workdays.usesHolidayCalendar && holidays.isHoliday(on: now, calendarID: workdays.holidayCalendarID)
-        let working = workdays.isWorkingDay(now, isHoliday: holiday)
+        let calendarRule = workdays.usesHolidayCalendar ? holidays.dayRule(on: now, calendarID: workdays.holidayCalendarID) : nil
+        calendarDayLabel.stringValue = calendarRule == .working ? "今天日历：补班／工作日" : calendarRule == .resting ? "今天日历：假期／休息日" : "今天日历：无调休记录，按星期规则"
+        let working = workdays.isWorkingDay(now, isHoliday: false, calendarOverride: calendarRule)
         let state = schedule.snapshot(at: now, isWorkingDay: working)
         if working { persistentTouchBar.update(state) } else { persistentTouchBar.hide() }
         phaseLabel.stringValue = state.phase

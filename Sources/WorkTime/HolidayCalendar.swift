@@ -4,7 +4,7 @@ final class HolidayCalendar {
     private let store = EKEventStore()
     private var observer: NSObjectProtocol?
     private var cachedKey = ""
-    private var cachedHoliday = false
+    private var cachedRule: CalendarDayRule?
     private var refreshedAt = Date.distantPast
     var onChange: (() -> Void)?
 
@@ -39,17 +39,20 @@ final class HolidayCalendar {
 
     func invalidate() { cachedKey = "" }
 
-    func isHoliday(on date: Date, calendarID: String?) -> Bool {
-        guard hasAccess, let calendarID, let selected = store.calendar(withIdentifier: calendarID) else { return false }
+    func dayRule(on date: Date, calendarID: String?) -> CalendarDayRule? {
+        guard hasAccess, let calendarID, let selected = store.calendar(withIdentifier: calendarID) else { return nil }
         let cal = Calendar.current
         let key = "\(WorkdaySettings.dayKey(date))|\(calendarID)|\(cal.timeZone.identifier)"
-        if key == cachedKey, date.timeIntervalSince(refreshedAt) >= 0, date.timeIntervalSince(refreshedAt) < 60 { return cachedHoliday }
+        if key == cachedKey, date.timeIntervalSince(refreshedAt) >= 0, date.timeIntervalSince(refreshedAt) < 60 { return cachedRule }
         let start = cal.startOfDay(for: date)
         let end = cal.date(byAdding: .day, value: 1, to: start)!
         let predicate = store.predicateForEvents(withStart: start, end: end, calendars: [selected])
-        cachedHoliday = store.events(matching: predicate).contains { $0.isAllDay && $0.startDate < end && $0.endDate > start }
+        let events = store.events(matching: predicate).map {
+            CalendarDayEvent(title: $0.title ?? "", start: $0.startDate, end: $0.endDate, isAllDay: $0.isAllDay)
+        }
+        cachedRule = CalendarDayRule.resolve(events: events, start: start, end: end)
         cachedKey = key
         refreshedAt = date
-        return cachedHoliday
+        return cachedRule
     }
 }

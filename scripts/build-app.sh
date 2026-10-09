@@ -19,8 +19,8 @@ cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
 <key>CFBundleName</key><string>WorkTime</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.1.0</string>
-<key>CFBundleVersion</key><string>3</string>
+<key>CFBundleShortVersionString</key><string>1.1.1</string>
+<key>CFBundleVersion</key><string>4</string>
 <key>NSCalendarsUsageDescription</key><string>读取所选假期日历的全天事件，在非工作日隐藏工作倒计时。不会修改或上传日历数据。</string>
 <key>NSCalendarsFullAccessUsageDescription</key><string>读取所选假期日历的全天事件，在非工作日隐藏工作倒计时。不会修改或上传日历数据。</string>
 <key>LSUIElement</key><true/>

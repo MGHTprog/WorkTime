@@ -15,6 +15,7 @@ struct ScheduleTests {
         tests.testNoLunchAndInvalidSchedules()
         tests.testProgress()
         tests.testWorkdays()
+        tests.testCalendarAdjustments()
         print("全部倒计时、进度、工作日与假期规则测试通过")
     }
     private var calendar: Calendar {
@@ -101,5 +102,36 @@ struct ScheduleTests {
         // Existing time settings remain readable without changing their storage schema.
         let old = Data("{\"start\":540,\"lunchStart\":720,\"lunchEnd\":780,\"end\":1080}".utf8)
         XCTAssertEqual(try! JSONDecoder().decode(Schedule.self, from: old), Schedule())
+    }
+    func testCalendarAdjustments() {
+        for title in ["国庆节（补班）", "调休上班", "春节调休工作", "劳动节（工作日）", "上班", "春节 (班)", "Make-up workday"] {
+            XCTAssertEqual(CalendarDayRule.classify(title: title), .working)
+        }
+        for title in ["调休休息", "国庆节", "放假", "不补班", "无需补班", "不上班", "非工作日", "non-working day", "non working day"] {
+            XCTAssertEqual(CalendarDayRule.classify(title: title), .resting)
+        }
+        let start = calendar.date(from: DateComponents(year: 2026, month: 10, day: 10))!
+        let end = calendar.date(byAdding: .day, value: 1, to: start)!
+        let broadHoliday = CalendarDayEvent(title: "长假", start: start.addingTimeInterval(-86400), end: end.addingTimeInterval(86400), isAllDay: true)
+        let makeup = CalendarDayEvent(title: "补班", start: start, end: end, isAllDay: true)
+        let meeting = CalendarDayEvent(title: "补班安排会议", start: start, end: end, isAllDay: false)
+        let yesterday = CalendarDayEvent(title: "补班", start: start.addingTimeInterval(-86400), end: start, isAllDay: true)
+        XCTAssertEqual(CalendarDayRule.resolve(events: [], start: start, end: end), nil)
+        XCTAssertEqual(CalendarDayRule.resolve(events: [meeting, yesterday], start: start, end: end), nil)
+        XCTAssertEqual(CalendarDayRule.resolve(events: [broadHoliday], start: start, end: end), .resting)
+        XCTAssertEqual(CalendarDayRule.resolve(events: [broadHoliday, makeup], start: start, end: end), .working)
+        XCTAssertEqual(CalendarDayRule.resolve(events: [makeup, broadHoliday], start: start, end: end), .working)
+        var rule = WorkdaySettings()
+        rule.usesHolidayCalendar = true
+        XCTAssertTrue(rule.isWorkingDay(start, isHoliday: false, calendar: calendar, calendarOverride: .working))
+        XCTAssertFalse(rule.isWorkingDay(start, isHoliday: false, calendar: calendar, calendarOverride: .resting))
+        rule.usesHolidayCalendar = false
+        XCTAssertFalse(rule.isWorkingDay(start, isHoliday: false, calendar: calendar, calendarOverride: .working))
+        rule.usesHolidayCalendar = true
+        rule.overrideDate = WorkdaySettings.dayKey(start, calendar: calendar)
+        rule.overrideIsWorking = false
+        XCTAssertFalse(rule.isWorkingDay(start, isHoliday: false, calendar: calendar, calendarOverride: .working))
+        rule.overrideIsWorking = true
+        XCTAssertTrue(rule.isWorkingDay(start, isHoliday: true, calendar: calendar, calendarOverride: .resting))
     }
 }
