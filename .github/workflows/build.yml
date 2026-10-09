@@ -1,0 +1,20 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Test countdown and progress
+        run: zsh scripts/test.sh
+      - name: Build macOS app
+        run: zsh scripts/build-app.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WorkTime-macos
+          path: dist/WorkTime.app
