@@ -16,6 +16,7 @@ struct ScheduleTests {
         tests.testProgress()
         tests.testWorkdays()
         tests.testCalendarAdjustments()
+        tests.testObservancesAreNotRestDays()
         print("全部倒计时、进度、工作日与假期规则测试通过")
     }
     private var calendar: Calendar {
@@ -133,5 +134,28 @@ struct ScheduleTests {
         XCTAssertFalse(rule.isWorkingDay(start, isHoliday: false, calendar: calendar, calendarOverride: .working))
         rule.overrideIsWorking = true
         XCTAssertTrue(rule.isWorkingDay(start, isHoliday: true, calendar: calendar, calendarOverride: .resting))
+    }
+    func testObservancesAreNotRestDays() {
+        for title in ["霜降", "寒露", "重阳节", "元宵节", "万圣节", "生日", "项目发布", "", "国庆节前夜"] {
+            XCTAssertEqual(CalendarDayRule.classify(title: title), nil)
+        }
+        for title in ["国庆节", "春节", "元旦", "中秋节", "调休休息", "年假休假"] {
+            XCTAssertEqual(CalendarDayRule.classify(title: title), .resting)
+        }
+        for title in ["正常上班", "照常上班", "不放假", "不休息"] {
+            XCTAssertEqual(CalendarDayRule.classify(title: title), .working)
+        }
+        let start = calendar.date(from: DateComponents(year: 2026, month: 10, day: 23))!
+        let end = calendar.date(byAdding: .day, value: 1, to: start)!
+        let observance = CalendarDayEvent(title: "霜降", start: start, end: end, isAllDay: true)
+        let result = CalendarDayRule.resolve(events: [observance], start: start, end: end)
+        XCTAssertEqual(result, nil)
+        var settings = WorkdaySettings()
+        settings.usesHolidayCalendar = true
+        XCTAssertTrue(settings.isWorkingDay(start, isHoliday: false, calendar: calendar, calendarOverride: result))
+        let weekend = calendar.date(byAdding: .day, value: 1, to: start)!
+        XCTAssertFalse(settings.isWorkingDay(weekend, isHoliday: false, calendar: calendar, calendarOverride: nil))
+        let leave = CalendarDayEvent(title: "休假", start: start, end: end, isAllDay: true)
+        XCTAssertEqual(CalendarDayRule.resolve(events: [observance, leave], start: start, end: end), .resting)
     }
 }

@@ -202,7 +202,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         } else if !calendars.contains(where: { $0.calendarIdentifier == workdays.holidayCalendarID }) {
             calendarMessage.stringValue = "请选择专用假期日历；日历缺失时按星期规则。日历 App 的地区节日不一定是法定休息日，也不保证可被 EventKit 读取。"
         } else {
-            calendarMessage.stringValue = "全天事件标题含“补班／调休上班／工作日”视为工作日，其余全天事件视为休息日。补班优先于跨日假期；普通会议不影响计时。当天手动设置优先。"
+            calendarMessage.stringValue = "明确的全天放假／休息记录或常见节日标题视为休息，补班记录视为工作。节气、纪念日和未识别事件按星期规则；当天手动设置优先。"
         }
     }
 
