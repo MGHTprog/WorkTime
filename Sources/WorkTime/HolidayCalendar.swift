@@ -52,7 +52,7 @@ final class HolidayCalendar {
         }
         cachedRule = CalendarDayRule.resolve(events: events, start: start, end: end)
         cachedKey = key
-        refreshedAt = date
+        refreshedAt = Date()
         return cachedRule
     }
 }

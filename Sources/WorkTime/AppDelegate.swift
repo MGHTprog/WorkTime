@@ -1,6 +1,6 @@
 import AppKit
 
-final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSTextFieldDelegate {
     private var window: NSWindow!
     private var statusItem: NSStatusItem!
     private var timer: Timer?
@@ -15,7 +15,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
     private let afternoonProgress = ProgressBar(color: .systemTeal, label: "下午已完成")
     private let storageKey = "WorkTime.schedule"
     private let workdayKey = "WorkTime.workdays"
+    private let messagesKey = "WorkTime.messages"
     private var workdays = WorkdaySettings()
+    private var messages = DisplayMessages()
+    private var messageFieldPairs: [(keyPath: WritableKeyPath<DisplayMessages, String>, field: NSTextField)] = []
     private let holidays = HolidayCalendar()
     private var weekdayButtons: [NSButton] = []
     private let calendarToggle = NSButton(checkboxWithTitle: "读取 macOS 日历假期／调休", target: nil, action: nil)
@@ -32,6 +35,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         if let data = UserDefaults.standard.data(forKey: workdayKey), let saved = try? JSONDecoder().decode(WorkdaySettings.self, from: data) {
             workdays = saved
+        }
+        if let data = UserDefaults.standard.data(forKey: messagesKey), let saved = try? JSONDecoder().decode(DisplayMessages.self, from: data) {
+            messages = saved
         }
         setupMenu()
         setupWindow()
@@ -155,6 +161,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         todayPicker.target = self
         todayPicker.action = #selector(overrideToday)
         stack.addArrangedSubview(todayPicker)
+        stack.addArrangedSubview(NSTextField(labelWithString: "提示语（可自定义；{weekday} 会替换为周一…周日）"))
+        let messageRows: [(String, WritableKeyPath<DisplayMessages, String>)] = [
+            ("上班前", \.beforeWork),
+            ("下班后", \.afterWork),
+            ("午休", \.lunch),
+            ("周六休息", \.saturdayRest),
+            ("周日休息", \.sundayRest),
+            ("调休休息", \.holidayRest),
+            ("补班上班前", \.makeupBeforeWork),
+            ("补班下班后", \.makeupAfterWork)
+        ]
+        for (title, keyPath) in messageRows {
+            let row = NSStackView()
+            row.spacing = 12
+            let label = NSTextField(labelWithString: title)
+            label.widthAnchor.constraint(equalToConstant: 84).isActive = true
+            let field = NSTextField(string: messages[keyPath: keyPath])
+            field.bezelStyle = .roundedBezel
+            field.delegate = self
+            field.target = self
+            field.action = #selector(saveMessages)
+            row.addArrangedSubview(label)
+            row.addArrangedSubview(field)
+            stack.addArrangedSubview(row)
+            messageFieldPairs.append((keyPath, field))
+        }
+        let resetMessages = NSButton(title: "恢复默认提示语", target: self, action: #selector(resetMessages))
+        stack.addArrangedSubview(resetMessages)
         let hint = NSTextField(wrappingLabelWithString: "设置自动保存，每天按此时段计算。午休开始与结束相同表示无午休。Touch Bar 常驻显示，支持与已集成的 quota 同时显示。")
         hint.font = .systemFont(ofSize: 12)
         hint.textColor = .secondaryLabelColor
@@ -219,6 +253,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         persistWorkdays()
     }
 
+    private func persistMessages() {
+        UserDefaults.standard.set(try? JSONEncoder().encode(messages), forKey: messagesKey)
+        update()
+    }
+
+    @objc private func saveMessages() {
+        for pair in messageFieldPairs {
+            let value = pair.field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+            messages[keyPath: pair.keyPath] = value.isEmpty ? "" : value
+        }
+        persistMessages()
+    }
+
+    func controlTextDidChange(_ obj: Notification) {
+        saveMessages()
+    }
+
+    @objc private func resetMessages() {
+        messages = DisplayMessages()
+        for pair in messageFieldPairs { pair.field.stringValue = messages[keyPath: pair.keyPath] }
+        persistMessages()
+    }
+
     private func date(for minute: Int) -> Date {
         Calendar.current.date(bySettingHour: minute / 60, minute: minute % 60, second: 0, of: Date())!
     }
@@ -250,10 +307,19 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         }
         let calendarRule = workdays.usesHolidayCalendar ? holidays.dayRule(on: now, calendarID: workdays.holidayCalendarID) : nil
         calendarDayLabel.stringValue = calendarRule == .working ? "今天日历：补班／工作日" : calendarRule == .resting ? "今天日历：假期／休息日" : "今天日历：无调休记录，按星期规则"
-        let working = workdays.isWorkingDay(now, isHoliday: false, calendarOverride: calendarRule)
+        let working = workdays.isWorkingDay(now, calendarOverride: calendarRule)
         let state = schedule.snapshot(at: now, isWorkingDay: working)
         if working { persistentTouchBar.update(state) } else { persistentTouchBar.hide() }
-        phaseLabel.stringValue = state.phase
+        let weekday = Calendar.current.component(.weekday, from: now)
+        let kind: DayKind
+        if !working {
+            kind = weekday == 7 ? .saturdayRest : (weekday == 1 ? .sundayRest : .holidayRest)
+        } else {
+            let forcedWorking = workdays.overrideDate == day && workdays.overrideIsWorking == true
+            kind = (calendarRule == .working || forcedWorking || weekday == 1 || weekday == 7) ? .makeupWorkday : .workday
+        }
+        let greeting = messages.message(for: state.phase, dayKind: kind, weekday: weekday)
+        phaseLabel.stringValue = greeting
         morningLabel.stringValue = "上午剩余  \(Snapshot.duration(state.morning))"
         afternoonLabel.stringValue = "下午剩余  \(Snapshot.duration(state.afternoon))"
         morningProgress.progress = state.morningProgress
@@ -261,7 +327,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate {
         morningProgress.toolTip = "上午已完成 \(Int(state.morningProgress * 100))%"
         afternoonProgress.toolTip = "下午已完成 \(Int(state.afternoonProgress * 100))%"
         statusItem.button?.title = working ? "◷ \(Snapshot.duration(state.next))" : "◷"
-        statusItem.button?.toolTip = "\(state.phase) · \(morningLabel.stringValue) · \(afternoonLabel.stringValue)"
+        statusItem.button?.toolTip = "\(greeting) · \(morningLabel.stringValue) · \(afternoonLabel.stringValue)"
     }
 
     @objc private func showWindow() {

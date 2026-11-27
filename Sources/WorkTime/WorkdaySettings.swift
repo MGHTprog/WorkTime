@@ -13,9 +13,9 @@ struct WorkdaySettings: Codable {
         return "\(c.year!)-\(c.month!)-\(c.day!)"
     }
 
-    func isWorkingDay(_ date: Date, isHoliday: Bool, calendar: Calendar = .current, calendarOverride: CalendarDayRule? = nil) -> Bool {
+    func isWorkingDay(_ date: Date, calendar: Calendar = .current, calendarOverride: CalendarDayRule? = nil) -> Bool {
         if overrideDate == Self.dayKey(date, calendar: calendar), let overrideIsWorking { return overrideIsWorking }
         if usesHolidayCalendar, let calendarOverride { return calendarOverride == .working }
-        return weekdays.contains(calendar.component(.weekday, from: date)) && !(usesHolidayCalendar && isHoliday)
+        return weekdays.contains(calendar.component(.weekday, from: date))
     }
 }
