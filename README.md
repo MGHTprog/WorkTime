@@ -2,7 +2,7 @@
 
 <p align="center"><img src="Assets/logo.png" width="160" alt="WorkTime logo"></p>
 
-[![MIT License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![MITNC-1.0](https://img.shields.io/badge/license-MITNC--1.0-red.svg)](LICENSE)
 
 原生 macOS Touch Bar 工作倒计时工具，支持 macOS 12 及以上。
 
@@ -59,4 +59,4 @@ zsh scripts/test.sh
 
 ## License
 
-源码和项目 logo 使用 [MIT License](LICENSE)。
+本版本由 MGHTprog 授权的原创源码和项目标志采用 [MIT + NO CLAUDE（MITNC-1.0）](LICENSE)。本许可不改变对已发布版本的既有授权，也不适用于其他项目。

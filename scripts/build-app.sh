@@ -10,6 +10,7 @@ mkdir -p "$APP_DIR/Contents/MacOS"
 mkdir -p "$APP_DIR/Contents/Resources"
 cp "$BIN_DIR/WorkTime" "$APP_DIR/Contents/MacOS/WorkTime"
 cp "$PWD/Assets/AppIcon.icns" "$APP_DIR/Contents/Resources/AppIcon.icns"
+cp "$PWD/LICENSE" "$APP_DIR/Contents/Resources/LICENSE"
 cat > "$APP_DIR/Contents/Info.plist" <<'PLIST'
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
